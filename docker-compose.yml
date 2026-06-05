@@ -1,0 +1,46 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: dataplus_db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-dataplus}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dataplus}
+      POSTGRES_DB: ${POSTGRES_DB:-dataplus}
+    volumes:
+      - dataplus_pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-dataplus}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: ./backend
+    container_name: dataplus_backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-dataplus}:${POSTGRES_PASSWORD:-dataplus}@db:5432/${POSTGRES_DB:-dataplus}
+      SECRET_KEY: ${SECRET_KEY:-change-me-in-production}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-1440}
+      BACKEND_CORS_ORIGINS: ${BACKEND_CORS_ORIGINS:-http://localhost:5173,http://localhost:8080}
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+    volumes:
+      - dataplus_storage:/app/storage
+    ports:
+      - "8000:8000"
+
+  frontend:
+    build: ./frontend
+    container_name: dataplus_frontend
+    depends_on:
+      - backend
+    ports:
+      - "8080:80"
+
+volumes:
+  dataplus_pgdata:
+  dataplus_storage:
